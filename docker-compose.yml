@@ -1,29 +1,85 @@
 services:
+  nginx:
+    image: nginx:alpine
+    container_name: gateway-nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - auth-api
+      - vision-api
+    restart: unless-stopped
+
   auth-api:
     build: .
     container_name: microsservico-auth
-    ports:
-      - "8000:8000"
     env_file:
-      - ./.env
-    volumes:
-      - ./app:/app/app
+      - .env
     depends_on:
       - mongo
+    restart: unless-stopped
+
+  vision-api:
+    build: .
+    container_name: microsservico-visao-consulta
+    command: uvicorn app.vision_main:app --host 0.0.0.0 --port 8001
+    environment:
+      - JWT_ALGORITHM=${JWT_ALGORITHM}
+      - JWT_PUBLIC_KEY=${JWT_PUBLIC_KEY}
+      - INFLUXDB_URL=${INFLUXDB_URL}
+      - INFLUXDB_ORG=${INFLUXDB_ORG}
+      - INFLUXDB_BUCKET=${INFLUXDB_BUCKET}
+      - INFLUXDB_READ_TOKEN=${INFLUXDB_READ_TOKEN}
+      - SEAWEED_ENDPOINT=${SEAWEED_ENDPOINT}
+      - SEAWEED_BUCKET=${SEAWEED_BUCKET}
+      - SEAWEED_WRITE_KEY=${SEAWEED_WRITE_KEY}
+      - SEAWEED_WRITE_SECRET=${SEAWEED_WRITE_SECRET}
+      - SEAWEED_READ_KEY=${SEAWEED_READ_KEY}
+      - SEAWEED_READ_SECRET=${SEAWEED_READ_SECRET}
+    volumes:
+      - ./app:/code/app
+    depends_on:
+      - influxdb
+      - seaweedfs
+    restart: unless-stopped
 
   mongo:
     image: mongo:7
     container_name: mongo
     env_file:
-      - ./.env
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
-      MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE}
+      - .env
     volumes:
-      - mongo:/data/db
+      - mongo_data:/data/db
+    restart: unless-stopped
+
+  influxdb:
+    image: influxdb:2.7
+    container_name: influxdb
     ports:
-      - "6000:27017"
+      - "8086:8086"
+    environment:
+      - DOCKER_INFLUXDB_INIT_MODE=setup
+      - DOCKER_INFLUXDB_INIT_USERNAME=admin
+      - DOCKER_INFLUXDB_INIT_PASSWORD=password123
+      - DOCKER_INFLUXDB_INIT_ORG=agro
+      - DOCKER_INFLUXDB_INIT_BUCKET=horticultura
+      - DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=${INFLUXDB_WRITE_TOKEN}
+    volumes:
+      - influxdb_data:/var/lib/influxdb2
+    restart: unless-stopped
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    container_name: seaweedfs
+    command: server -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=1024
+    volumes:
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+      - seaweedfs_data:/data
+    restart: unless-stopped
 
 volumes:
-  mongo:
+  mongo_data:
+  influxdb_data:
+  seaweedfs_data:

@@ -1,0 +1,24 @@
+{
+  "identities": [
+    {
+      "name": "admin_writer",
+      "credentials": [
+        {
+          "accessKey": "admin_writer",
+          "secretKey": "admin_secret_123"
+        }
+      ],
+      "actions": ["Write", "Admin"]
+    },
+    {
+      "name": "client_reader",
+      "credentials": [
+        {
+          "accessKey": "client_reader",
+          "secretKey": "client_secret_123"
+        }
+      ],
+      "actions": ["Read", "List"]
+    }
+  ]
+}
