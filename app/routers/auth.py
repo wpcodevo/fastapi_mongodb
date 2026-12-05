@@ -25,7 +25,7 @@ def create_user(payload: schemas.CreateUserSchema):
         "name": payload.name,
         "email": payload.email.lower(),
         "password": hashed_password,
-        "role": "user",
+        "role": payload.role,
         "created_at": now,
         "updated_at": now,
     }
@@ -54,15 +54,18 @@ def login(payload: schemas.LoginUserSchema):
             detail="E-mail ou senha inválidos.",
         )
 
+    role = db_user.get("role", "cliente")
     access_token = create_access_token(
         user_id=str(db_user["_id"]),
         email=db_user["email"],
+        role=role,
     )
 
     return {
         "status": "success",
         "access_token": access_token,
         "token_type": "bearer",
+        "role": role,
         "expires_in_minutes": ACCESS_TOKEN_EXPIRES_IN,
     }
 

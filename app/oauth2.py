@@ -14,12 +14,13 @@ PRIVATE_KEY = base64.b64decode(settings.JWT_PRIVATE_KEY).decode("utf-8")
 PUBLIC_KEY = base64.b64decode(settings.JWT_PUBLIC_KEY).decode("utf-8")
 
 
-def create_access_token(user_id: str, email: str) -> str:
+def create_access_token(user_id: str, email: str, role: str = "cliente") -> str:
     now = datetime.now(timezone.utc)
     expire = now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRES_IN)
     payload = {
         "sub": user_id,
         "email": email,
+        "role": role,
         "iat": now,
         "exp": expire,
     }
@@ -66,4 +67,14 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         )
 
     user["id"] = str(user["_id"])
+    user["role"] = user.get("role", "cliente")
     return user
+
+
+def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso negado: permissão exclusiva de administrador.",
+        )
+    return current_user
